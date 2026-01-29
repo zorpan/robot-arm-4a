@@ -5,12 +5,11 @@
 #ifndef SERVOHUB_H
 #define SERVOHUB_H
 
-#include <Wire.h>
 #ifdef ESP32
 #include <arduino.h>
 #endif
 #include <Adafruit_PWMServoDriver.h>
-#define STEPS 10
+#define MAX_SERVO_CNT 4
 
 class ServoHub {
 private:
@@ -20,11 +19,8 @@ private:
     uint16_t servoMax;  // Maximum pulse length count (2500µs / 20ms = 0.25 * 4096 = 1024)
     uint16_t freq;      // Current PWM frequency
     uint16_t currentAngles[16];  // Track current angles for each channel
-    uint16_t targetAngles[16];   // Target angles for smooth movement
-    float servoSpeeds[16];       // Speed values for each servo
+    int8_t servoSpeeds[16];       // Speed values for each servo
     bool servoRunning[16];       // Whether each servo is actively moving
-    float stepSizes[16];         // Step sizes for smooth movement
-    int remainingSteps[16];      // Remaining steps for smooth movement
     uint8_t minAngle[16];        // Minimum angle for each servo (0-180)
     uint8_t maxAngle[16];        // Maximum angle for each servo (0-180)
     bool angleLimitsEnabled[16]; // Whether angle limits are enabled for each servo
@@ -62,8 +58,11 @@ public:
     
     // Get servo pulse for a specific angle
     uint16_t getPulseForAngle(uint8_t angle);
-
-    // Additional methods required for WebController
+    
+    // Set multiple servos at once
+    void setMultipleServos(uint8_t numServos, uint8_t channels[], uint8_t angles[]);
+    
+    // Speed control methods
     void stopServo(uint8_t channel);
     void setServoSpeed(uint8_t channel, int8_t speed);
     void stopAllServos();
@@ -71,7 +70,7 @@ public:
     bool isAttached(uint8_t channel);
     uint16_t getCurrentAngle(uint8_t channel);
     
-    // New methods for angle limits
+    // Methods for angle limits
     void setAngleLimits(uint8_t channel, uint8_t min, uint8_t max);
     void enableAngleLimits(uint8_t channel, bool enable);
     bool isAngleLimitEnabled(uint8_t channel);

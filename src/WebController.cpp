@@ -2,7 +2,7 @@
 #include "ServoHub.h"  // 包含ServoHub的实现
 
 WebControl::WebControl(ServoHub* hub) : servoHub(hub), server(nullptr), webSocket(nullptr), 
-                                       lastHeartbeat(0), heartbeatInterval(30000), clientCount(0) {  // 30秒心跳间隔
+                                       lastHeartbeat(0), heartbeatInterval(30000), clientCount(0) {
     // 初始化舵机控制状态
     for(int i = 0; i < 4; i++) {
         servoStates[i].active = false;
@@ -62,13 +62,12 @@ void WebControl::handleWebSocketMessage(AsyncWebSocketClient *client, AwsEventTy
             if(command == 0x01) { // JOYSTICK command
                 if(servoId >= 0 && servoId < 4) {
                     // 添加死区处理，只有当摇杆偏移超过阈值时才激活
-
                     int adjustedData1 = abs(data1) > DEAD_ZONE ? data1 : 0;
                     int adjustedData2 = abs(data2) > DEAD_ZONE ? data2 : 0;
                     
                     servoStates[servoId].active = (abs(adjustedData1) > DEAD_ZONE || abs(adjustedData2) > DEAD_ZONE);
-                    servoStates[servoId].speedX = adjustedData1 > adjustedData2 ? adjustedData1 : 0;
-                    servoStates[servoId].speedY = adjustedData2 > adjustedData1 ? adjustedData2 : 0;
+                    servoStates[servoId].speedX = adjustedData1;  // 修正：直接赋值
+                    servoStates[servoId].speedY = adjustedData2;  // 修正：直接赋值
                     
                     // 根据具体机械臂结构映射XY轴到舵机
                     // 摇杆0控制底座和肩部（舵机0,1），摇杆1控制肘部和手腕（舵机2,3）

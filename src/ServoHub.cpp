@@ -11,13 +11,10 @@ ServoHub::ServoHub(uint8_t addr) : pwm(addr) {
     freq = 50;       // Default 50Hz frequency
     
     // Initialize all angles to 90 degrees (center position)
-    for(int i = 0; i < 16; i++) {
+    for(int i = 0; i < MAX_SERVO_CNT; i++) {
         currentAngles[i] = 100;
-        targetAngles[i] = 100;
         servoSpeeds[i] = 0;  // Speed in degrees per update cycle
         servoRunning[i] = false;  // Whether the servo is actively moving
-        stepSizes[i] = 0;     // Step size for smooth movement
-        remainingSteps[i] = 0; // Remaining steps for movement
         
         // Initialize angle limits (default: full range 0-180)
         minAngle[i] = 0;
@@ -44,7 +41,7 @@ void ServoHub::setPWMFreq(uint16_t freqHz) {
 
 // Set servo angle (0-180 degrees)
 void ServoHub::setServoAngle(uint8_t channel, uint8_t angle) {
-    if(channel >= 16) return; // Invalid channel
+    if(channel >= MAX_SERVO_CNT) return; // Invalid channel
     
     // Apply angle limits if enabled
     if(angleLimitsEnabled[channel]) {
@@ -61,14 +58,13 @@ void ServoHub::setServoAngle(uint8_t channel, uint8_t angle) {
     
     // Update stored angle
     currentAngles[channel] = angle;
-    targetAngles[channel] = angle;  // Also set as target since we're setting directly
     servoRunning[channel] = false;  // Not actively moving to a target
-    remainingSteps[channel] = 0;    // Clear any ongoing movement
+    servoSpeeds[channel] = 0;       // Clear any speed
 }
 
 // Set servo angle with custom min/max pulse width
 void ServoHub::setServoAngle(uint8_t channel, uint8_t angle, uint16_t minPulse, uint16_t maxPulse) {
-    if(channel >= 16) return; // Invalid channel
+    if(channel >= MAX_SERVO_CNT) return; // Invalid channel
     
     // Apply angle limits if enabled
     if(angleLimitsEnabled[channel]) {
@@ -85,9 +81,8 @@ void ServoHub::setServoAngle(uint8_t channel, uint8_t angle, uint16_t minPulse, 
     
     // Update stored angle
     currentAngles[channel] = angle;
-    targetAngles[channel] = angle;  // Also set as target since we're setting directly
     servoRunning[channel] = false;  // Not actively moving to a target
-    remainingSteps[channel] = 0;    // Clear any ongoing movement
+    servoSpeeds[channel] = 0;       // Clear any speed
 }
 
 // Set raw PWM value (0-4095)
@@ -110,13 +105,10 @@ void ServoHub::reset() {
     setPWMFreq(50);
     
     // Reset all stored angles to 90 degrees
-    for(int i = 0; i < 16; i++) {
+    for(int i = 0; i < MAX_SERVO_CNT; i++) {
         currentAngles[i] = 90;
-        targetAngles[i] = 90;
         servoSpeeds[i] = 0;
         servoRunning[i] = false;
-        stepSizes[i] = 0;
-        remainingSteps[i] = 0;
         
         // Keep the angle limits settings
     }
@@ -137,17 +129,20 @@ uint16_t ServoHub::getPulseForAngle(uint8_t angle) {
     return map(angle, 0, 180, servoMin, servoMax);
 }
 
-
-// Additional methods required for WebController
+// Set multiple servos at once
+void ServoHub::setMultipleServos(uint8_t numServos, uint8_t channels[], uint8_t angles[]) {
+    for (uint8_t i = 0; i < numServos; i++) {
+        if(channels[i] < MAX_SERVO_CNT) {
+            setServoAngle(channels[i], angles[i]);
+        }
+    }
+}
 
 // Stop servo (set to current position)
 void ServoHub::stopServo(uint8_t channel) {
-    if(channel >= 0 && channel < 16) {
-        // Set the current position as the target to stop movement
-        targetAngles[channel] = currentAngles[channel];
+    if(channel >= 0 && channel < MAX_SERVO_CNT) {
         servoSpeeds[channel] = 0;
         servoRunning[channel] = false;
-        remainingSteps[channel] = 0;  // Stop any ongoing smooth movement
         
         // Apply angle limits to current position if necessary
         if(angleLimitsEnabled[channel]) {
@@ -160,8 +155,9 @@ void ServoHub::stopServo(uint8_t channel) {
     }
 }
 
+// Set servo speed (for continuous rotation or speed control)
 void ServoHub::setServoSpeed(uint8_t channel, int8_t speed) {
-    if(channel >= 0 && channel < 16) {
+    if(channel >= 0 && channel < MAX_SERVO_CNT) {
         // 保存速度值用于后续连续更新
         servoSpeeds[channel] = speed;
         // 如果是0速度，则停止运动
@@ -175,34 +171,34 @@ void ServoHub::setServoSpeed(uint8_t channel, int8_t speed) {
 
 // Stop all servos
 void ServoHub::stopAllServos() {
-    for(int i = 0; i < 16; i++) {
+    for(int i = 0; i < MAX_SERVO_CNT; i++) {
         stopServo(i);
     }
 }
 
+// Update servo positions (for speed control)
 void ServoHub::updateServoPositions() {
-    for(int i = 0; i < 16; i++) {
-        if(servoRunning[i]) {
-            if(servoSpeeds[i] != 0) {
-                // 根据速度更新当前位置
-                int newAngle = currentAngles[i] + (servoSpeeds[i] / 10); // 适当缩放速度
+    for(int i = 0; i < MAX_SERVO_CNT; i++) {
+        if(servoRunning[i] && servoSpeeds[i] != 0) {
+            // 根据速度更新当前位置
+            int newAngle = currentAngles[i] + servoSpeeds[i] / 10; // 适当缩放速度
 
-                // 应用角度限制
-                if(angleLimitsEnabled[i]) {
-                    newAngle = constrain(newAngle, minAngle[i], maxAngle[i]);
-                } else {
-                    newAngle = constrain(newAngle, 0, 180);
-                }
+            // 应用角度限制
+            if(angleLimitsEnabled[i]) {
+                newAngle = constrain(newAngle, minAngle[i], maxAngle[i]);
+            } else {
+                newAngle = constrain(newAngle, 0, 180);
+            }
 
-                // 检查是否达到极限，如果是则停止
-                if(newAngle == currentAngles[i]) {
-                    servoRunning[i] = false;
-                } else {
-                    currentAngles[i] = newAngle;
-                    Serial.printf("currentAngles:%d\n", newAngle);
-                    uint16_t pulse = map(currentAngles[i], 0, 180, servoMin, servoMax);
-                    pwm.setPWM(i, 0, pulse);
-                }
+            // 检查是否达到极限或速度为0，如果是则停止
+            if(newAngle == currentAngles[i] || servoSpeeds[i] == 0) {
+                servoRunning[i] = false;
+                servoSpeeds[i] = 0;
+            } else {
+                currentAngles[i] = newAngle;
+                Serial.printf("currentAngles:%d\n", newAngle);
+                uint16_t pulse = map(currentAngles[i], 0, 180, servoMin, servoMax);
+                pwm.setPWM(i, 0, pulse);
             }
         }
     }
@@ -212,12 +208,12 @@ void ServoHub::updateServoPositions() {
 bool ServoHub::isAttached(uint8_t channel) {
     // Since we're controlling PCA9685 channels directly, 
     // we consider all channels as attached if they're in valid range
-    return (channel >= 0 && channel < 16);
+    return (channel >= 0 && channel < MAX_SERVO_CNT);
 }
 
 // Get current angle
 uint16_t ServoHub::getCurrentAngle(uint8_t channel) {
-    if(channel >= 0 && channel < 16) {
+    if(channel >= 0 && channel < MAX_SERVO_CNT) {
         return currentAngles[channel];
     }
     return 90; // Return center position if invalid channel
@@ -227,7 +223,7 @@ uint16_t ServoHub::getCurrentAngle(uint8_t channel) {
 
 // Set angle limits for a specific servo
 void ServoHub::setAngleLimits(uint8_t channel, uint8_t min, uint8_t max) {
-    if(channel >= 16) return; // Invalid channel
+    if(channel >= MAX_SERVO_CNT) return; // Invalid channel
     
     // Ensure min is not greater than max
     if(min > max) return;
@@ -238,27 +234,26 @@ void ServoHub::setAngleLimits(uint8_t channel, uint8_t min, uint8_t max) {
     // Adjust current and target angles if they exceed the new limits
     if(angleLimitsEnabled[channel]) {
         currentAngles[channel] = constrain(currentAngles[channel], min, max);
-        targetAngles[channel] = constrain(targetAngles[channel], min, max);
     }
 }
 
 // Enable or disable angle limits for a specific servo
 void ServoHub::enableAngleLimits(uint8_t channel, bool enable) {
-    if(channel >= 16) return; // Invalid channel
+    if(channel >= MAX_SERVO_CNT) return; // Invalid channel
     
     angleLimitsEnabled[channel] = enable;
 }
 
 // Check if angle limits are enabled for a specific servo
 bool ServoHub::isAngleLimitEnabled(uint8_t channel) {
-    if(channel >= 16) return false; // Invalid channel
+    if(channel >= MAX_SERVO_CNT) return false; // Invalid channel
     
     return angleLimitsEnabled[channel];
 }
 
 // Get current angle limits for a specific servo
 void ServoHub::getAngleLimits(uint8_t channel, uint8_t &min, uint8_t &max) {
-    if(channel >= 16) {
+    if(channel >= MAX_SERVO_CNT) {
         min = 0;
         max = 180;
         return;
