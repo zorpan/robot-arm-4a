@@ -1,7 +1,6 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
-#include <ArduinoJson.h>
 #include "ServoHub.h"
 #include "WebController.h"
 
@@ -40,7 +39,7 @@ void scanI2CDevices() {
     }
 }
 
-void setup()
+void setup2()
 {
     Serial.begin(115200);
     Serial.println("Booting up...");
@@ -64,13 +63,13 @@ void setup()
 
 }
 
-void loop()
+void loop2()
 {
     servoHub.updateServoPositions();
     delay(50);
 }
 
-void setup2() {
+void setup() {
   Serial.begin(115200);
   Serial.println("Booting up...");
 
@@ -109,7 +108,7 @@ void setup2() {
   Serial.println("Web control started");
 }
 
-void loop2()
+void loop()
 {
     // 处理Web控制
     webControl.processControl();

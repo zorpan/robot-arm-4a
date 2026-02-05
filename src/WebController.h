@@ -6,9 +6,8 @@
 #include <WiFi.h>
 #include <AsyncTCP.h>
 #include <ESPAsyncWebServer.h>
-#include <ArduinoJson.h>
 #include "../src/ServoHub.h"  // 包含ServoHub的实现
-#define DEAD_ZONE 10
+#define DEAD_ZONE 5
 
 class ServoHub; // 前向声明
 

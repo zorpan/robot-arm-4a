@@ -181,7 +181,7 @@ void ServoHub::updateServoPositions() {
     for(int i = 0; i < MAX_SERVO_CNT; i++) {
         if(servoRunning[i] && servoSpeeds[i] != 0) {
             // 根据速度更新当前位置
-            int newAngle = currentAngles[i] + servoSpeeds[i] / 10; // 适当缩放速度
+            int newAngle = currentAngles[i] + servoSpeeds[i] / 50; // 适当缩放速度
 
             // 应用角度限制
             if(angleLimitsEnabled[i]) {
