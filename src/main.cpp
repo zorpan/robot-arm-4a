@@ -1,6 +1,4 @@
 #include <Arduino.h>
-#include <WiFi.h>
-#include <WebServer.h>
 #include "ServoHub.h"
 #include "WebController.h"
 
@@ -72,10 +70,17 @@ void loop2()
 void setup() {
   Serial.begin(115200);
   Serial.println("Booting up...");
+  scanI2CDevices();
 
+#if defined(ESP32)
   // ESP32 I2C 引脚初始化 (默认SDA=GPIO4, SCL=GPIO5)
   Wire.begin(4, 5);  // SDA 引脚 GPIO4, SCL 引脚 GPIO5
   Serial.println("I2C initialized on GPIO4 (SDA) and GPIO5 (SCL)");
+#elif defined(ESP8266)
+  // ESP8266 I2C 引脚初始化 (默认SDA=GPIO4, SCL=GPIO5)
+  Wire.begin(3,1);  // 使用默认引脚 D2(GPIO4)=SDA, D1(GPIO5)=SCL
+  Serial.println("I2C initialized on D2(SDA) and D1(SCL)");
+#endif
 
   Serial.println("PCA9685 Servo Control Test");
   Serial.println("Initializing ServoHub with PCA9685...");

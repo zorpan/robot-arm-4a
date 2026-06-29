@@ -5,8 +5,8 @@
 #ifndef SERVOHUB_H
 #define SERVOHUB_H
 
-#ifdef ESP32
-#include <arduino.h>
+#if defined(ESP32) || defined(ESP8266)
+#include <Arduino.h>
 #endif
 #include <Adafruit_PWMServoDriver.h>
 #define MAX_SERVO_CNT 4

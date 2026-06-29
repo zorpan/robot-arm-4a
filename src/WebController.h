@@ -3,8 +3,15 @@
 
 #include "ControlInterface.h"
 #include <Arduino.h>
+
+#if defined(ESP32)
 #include <WiFi.h>
 #include <AsyncTCP.h>
+#elif defined(ESP8266)
+#include <ESP8266WiFi.h>
+#include <ESPAsyncTCP.h>
+#endif
+
 #include <ESPAsyncWebServer.h>
 #include "../src/ServoHub.h"  // 包含ServoHub的实现
 #define DEAD_ZONE 5

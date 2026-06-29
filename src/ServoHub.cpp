@@ -29,7 +29,11 @@ ServoHub::ServoHub(uint8_t addr) : pwm(addr) {
 // Initialize the PCA9685
 void ServoHub::begin() {
     pwm.begin();
-    pwm.setOscillatorFrequency(25000000); // Set oscillator frequency to 25MHz
+#if defined(ESP32)
+    pwm.setOscillatorFrequency(25000000); // Set oscillator frequency to 25MHz for ESP32
+#elif defined(ESP8266)
+    // ESP8266 uses default oscillator frequency
+#endif
     setPWMFreq(50); // Standard 50Hz for servos
 }
 
